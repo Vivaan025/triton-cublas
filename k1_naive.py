@@ -36,6 +36,6 @@ def matmul1(a, b, BM=32, BN=32, BK=8):
     assert n % BM == 0 and n % BN == 0 and n % BK == 0
     assert a.is_contiguous() and b.is_contiguous()
     c = torch.empty((n, n), device=a.device, dtype=torch.float16)
-    grid = ...                               # TODO 3: (tiles down, tiles across)
+    grid = (n // BM, n // BN)                            # 3: (tiles down, tiles across)
     matmul_kernel1[grid](a, b, c, n, BM=BM, BN=BN, BK=BK)
     return c
