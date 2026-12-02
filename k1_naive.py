@@ -19,16 +19,16 @@ def matmul_kernel1(a_ptr, b_ptr, c_ptr, N,
         # A[rows, ks] -> shape (BM, BK)
         a = tl.load(a_ptr + rows[:, None] * N + ks[None, :])
 
-        # TODO 1: B[ks, cols] -> shape (BK, BN)
-        b = tl.load(...)
+        #B[ks, cols] -> shape (BK, BN)
+        b = tl.load(b_ptr + ks[:, None] * N + cols[None, :])
 
         a = a.to(tl.float32)
         b = b.to(tl.float32)
         prod = a[:, :, None] * b[None, :, :]   # shape (BM, BK, BN)
         acc += tl.sum(prod, axis=1)            # sum over k -> (BM, BN)
 
-    # TODO 2: store acc into C[rows, cols]
-    tl.store(..., acc.to(tl.float16))
+    # store acc into C[rows, cols]
+    tl.store(c_ptr + rows[:, None] * N + cols[None, :], acc.to(tl.float16))
 
 
 def matmul1(a, b, BM=32, BN=32, BK=8):
