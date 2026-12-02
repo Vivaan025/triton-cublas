@@ -2,6 +2,8 @@ import time
 import statistics
 import torch
 import triton
+from k1_naive import matmul1
+
 
 
 def make_inputs(n, dtype=torch.float16, seed=0):
@@ -37,18 +39,27 @@ def check(c, c_ref, rtol=1e-2):
     return err, err < rtol
 
 
+KERNELS = {
+    "cublas": torch.matmul,
+    "k1_naive": matmul1,
+}
+
+
 def main():
     print(f"torch {torch.__version__} | triton {triton.__version__} | "
           f"{torch.cuda.get_device_name(0)}")
-    print(f"{'N':>6} {'median TFLOPS':>14} {'min':>8} {'max':>8}")
-    for n in [512, 1024, 2048, 4096, 8192]:
+    print(f"{'N':>6} {'kernel':>10} {'median TFLOPS':>14} {'min':>8} {'max':>8} {'rel err':>9}")
+    for n in [1024, 2048, 4096]:
         a, b = make_inputs(n)
-        times = time_fn(lambda: torch.matmul(a, b))
-        med = tflops(n, statistics.median(times))
-        lo = tflops(n, max(times))        # slowest run = lowest TFLOPS
-        hi = tflops(n, min(times))
-        print(f"{n:>6} {med:>14.1f} {lo:>8.1f} {hi:>8.1f}")
-
+        c_ref = torch.matmul(a, b)
+        for name, fn in KERNELS.items():
+            times = time_fn(lambda: fn(a, b))
+            err, ok = check(fn(a, b), c_ref)
+            med = tflops(n, statistics.median(times))
+            lo = tflops(n, max(times))
+            hi = tflops(n, min(times))
+            flag = "" if ok else "  FAIL"
+            print(f"{n:>6} {name:>10} {med:>14.1f} {lo:>8.1f} {hi:>8.1f} {err:>9.1e}{flag}")
 
 if __name__ == "__main__":
     main()
