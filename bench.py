@@ -3,6 +3,8 @@ import statistics
 import torch
 import triton
 from k1_naive import matmul1
+from k2_dot import matmul2
+
 
 
 
@@ -42,6 +44,7 @@ def check(c, c_ref, rtol=1e-2):
 KERNELS = {
     "cublas": torch.matmul,
     "k1_naive": matmul1,
+    "k2_dot": matmul2,
 }
 
 
