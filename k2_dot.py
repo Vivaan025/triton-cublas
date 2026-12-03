@@ -29,11 +29,13 @@ def matmul_kernel2(a_ptr, b_ptr, c_ptr, N,
     tl.store(c_ptr + rows[:, None] * N + cols[None, :], acc.to(tl.float16))
 
 
-def matmul2(a, b, BM=64, BN=64, BK=32):
+def matmul2(a, b, BM=64, BN=64, BK=32, **opts):
+    # opts are compiler options passed straight to Triton, e.g.
+    # num_warps=8, num_stages=3. Left empty, Triton uses its defaults.
     n = a.shape[0]
     assert n % BM == 0 and n % BN == 0 and n % BK == 0
     assert a.is_contiguous() and b.is_contiguous()
     c = torch.empty((n, n), device=a.device, dtype=torch.float16)
     grid = (n // BM, n // BN)                            # 3: (tiles down, tiles across)
-    matmul_kernel2[grid](a, b, c, n, BM=BM, BN=BN, BK=BK)
+    matmul_kernel2[grid](a, b, c, n, BM=BM, BN=BN, BK=BK, **opts)
     return c
