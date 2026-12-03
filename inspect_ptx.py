@@ -1,4 +1,5 @@
 import torch
+from k0_naive import matmul_kernel0
 from k1_naive import matmul_kernel1
 from k2_dot import matmul_kernel2
 
@@ -18,5 +19,6 @@ def dump(kernel, name, BM, BN, BK, n=1024):
             break
 
 
+dump(matmul_kernel0, "k0", 32, 32, 1)
 dump(matmul_kernel1, "k1", 32, 32, 8)
 dump(matmul_kernel2, "k2", 64, 64, 32)
