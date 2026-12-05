@@ -17,17 +17,22 @@ def make_inputs(n, dtype=torch.float16, seed=0):
     return a, b
 
 
-def time_fn(fn, warmup=3, runs=20):
-    # Warmup
+def time_fn(fn, warmup=3, runs=20, inner=1):
+    # inner = how many calls to queue back to back per measurement.
+    # With inner=1 each measurement also contains the fixed cost of starting
+    # a kernel from Python. With inner=10 the GPU is still busy with call 1
+    # while Python queues calls 2..10, so that fixed cost is hidden and we
+    # measure what the GPU itself can do. Returned times are per call.
     for _ in range(warmup):
         fn()
     times = []
     for _ in range(runs):
         torch.cuda.synchronize()          # GPU is idle before we start
         t0 = time.perf_counter()
-        fn()                              # only queues the work
+        for _ in range(inner):
+            fn()                          # only queues the work
         torch.cuda.synchronize()          # wait until it has finished
-        times.append(time.perf_counter() - t0)
+        times.append((time.perf_counter() - t0) / inner)
     return times
 
 
