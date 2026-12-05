@@ -8,8 +8,8 @@ import torch
 import triton
 
 from bench import make_inputs, time_fn, tflops, check
-from k2_dot import matmul2
 from k3_grouped import matmul3
+from k4_micro import matmul4
 
 # Winner of sweep.py at N=4096.
 BEST = dict(BM=64, BN=128, BK=32, num_warps=4, num_stages=3)
@@ -50,17 +50,19 @@ def interleaved(fns, n, rounds=20, runs=5, inner=1):
 def main():
     print(f"torch {torch.__version__} | triton {triton.__version__} | "
           f"{torch.cuda.get_device_name(0)}")
+    # Step 7: Kernel 3 against Kernel 4's micro-optimizations, one at a time.
     fns = {
         "cublas": torch.matmul,
-        "k2 (2D grid)": lambda a, b: matmul2(a, b, **BEST),
+        "k3": lambda a, b: matmul3(a, b, GROUP_M=64, **BEST),
+        "k4 const N": lambda a, b: matmul4(a, b, STORE_MOD="", **BEST),
+        "k4 const N + .wt": lambda a, b: matmul4(a, b, STORE_MOD=".wt", **BEST),
+        "k4 const N + .cs": lambda a, b: matmul4(a, b, STORE_MOD=".cs", **BEST),
     }
-    for g in [32, 64]:
-        fns[f"k3 GROUP_M={g}"] = lambda a, b, g=g: matmul3(a, b, GROUP_M=g, **BEST)
 
-    # Each size twice: one call per measurement, then ten back to back.
+    # Ten back-to-back calls per measurement: measures the GPU, not the
+    # cost of starting a kernel from Python.
     for n in [4096, 8192]:
-        for inner in [1, 10]:
-            interleaved(fns, n, rounds=20, inner=inner)
+        interleaved(fns, n, rounds=20, inner=10)
 
 
 if __name__ == "__main__":
