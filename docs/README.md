@@ -44,6 +44,8 @@ Tuned Triton kernel against cuBLAS on the same RTX 5090, median of 20 paired rou
     at N = 2048, 4096, 8192. The driver-recorded kernel times agree with our
     stopwatch (110.2%, 101.5%, 103.6% of cuBLAS speed). See the last section
     of [03-results-by-stage.md](03-results-by-stage.md).
-  - Nsight Compute (`ncu`) for the L2 hit rate: not done yet. Both tools are
-    installed at `/usr/local/cuda-13.0/bin/`.
+  - Nsight Compute (`ncu`) for the L2 hit rate: attempted on 2026-12-05 and
+    refused with `ERR_NVGPUCTRPERM` (the user does not have permission to
+    access GPU performance counters). Not worked around; it needs the
+    machine owner's admin rights. No L2 hit-rate number exists for this project.
   - Step 11: write the blog in hpc-studio.

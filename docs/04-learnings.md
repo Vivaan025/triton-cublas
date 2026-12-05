@@ -141,9 +141,36 @@ cuBLAS would win at N=512 and N=1024; the 5090 would not use `wgmma`.
 ## Not yet done
 
 - A second run of `final.py` at a different time.
-- An independent check with Nsight Systems (kernel time measured by the
-  driver) and Nsight Compute (L2 hit rate, which kernel cuBLAS launches).
-  One thing our stopwatch cannot rule out is that the time around cuBLAS
-  includes some PyTorch overhead; `nsys` would check that.
+- The L2 hit rate. Nsight Compute (`ncu`) was refused on the GPU box with
+  `ERR_NVGPUCTRPERM`: reading GPU performance counters needs admin rights
+  there. It was not worked around. So the blog cannot quote an L2 hit rate;
+  the tile-order result can only be described as consistent with better L2
+  cache reuse (it appears only at sizes too large for the cache, with the
+  same instructions and bit-identical output).
+
+## Independent check with Nsight Systems (done 2026-12-05)
+
+Kernel durations recorded by the GPU driver, cuBLAS and the tuned Kernel 5
+taking turns, median of 33 runs each:
+
+| N | cuBLAS kernel | ours | ours as % of cuBLAS speed |
+|---|---|---|---|
+| 2048 | 97,504 ns | 88,512 ns | 110.2% |
+| 4096 | 627,938 ns | 618,753 ns | 101.5% |
+| 8192 | 4,985,163 ns | 4,811,883 ns | 103.6% |
+
+- This agrees with our own stopwatch (107.8%, 101.4%, 104.4% back-to-back in `final.py`).
+- Each multiply is one cuBLAS kernel against one of ours; the only other
+  kernel in the trace is the random-number kernel that fills the inputs. So
+  the measured difference is not PyTorch overhead around cuBLAS.
+- At N=2048 the lead is bigger than our stopwatch showed. Explanation given:
+  Nsight leaves out the cost of starting the kernel from Python, which is higher for Triton.
+- cuBLAS's kernel names:
+  `cutlass_80_tensorop_f16_s16816gemm_relu_f16_128x128_32x4_nn_align8` at N=2048,
+  `cutlass_80_tensorop_f16_s16816gemm_relu_f16_128x64_64x3_nn_align8` at N=4096 and 8192.
+  Read with confidence: `cutlass` (NVIDIA's CUTLASS library), `_80_` (built
+  for sm_80), `s16816` (the 16x8x16 tensor-core instruction, the same shape
+  Triton emits for us). Read as likely: `128x64_64x3` = 128x64 tile,
+  k-chunks of 64, 3 stages. The first `f16` and `relu` were not decoded.
 - An independent published figure for cuBLAS fp16 on a 5090 to compare
   against. We do not have one.
