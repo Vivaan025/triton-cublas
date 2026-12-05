@@ -85,14 +85,23 @@ def hilbert_order(num_m, num_n):
     return order
 
 
-_ORDERS = {"grouped": grouped_order, "hilbert": hilbert_order}
+def _build_order(kind, num_m, num_n):
+    # kind: "hilbert", "grouped" (band of 64 rows) or "grouped:G" (band of G rows)
+    if kind == "hilbert":
+        return hilbert_order(num_m, num_n)
+    if kind.startswith("grouped"):
+        group_m = int(kind.split(":")[1]) if ":" in kind else 64
+        return grouped_order(num_m, num_n, group_m)
+    raise ValueError(f"unknown tile order: {kind}")
+
+
 _table_cache = {}                            # build each table only once
 
 
 def _order_table(kind, num_m, num_n, device):
     key = (kind, num_m, num_n, str(device))
     if key not in _table_cache:
-        order = _ORDERS[kind](num_m, num_n)
+        order = _build_order(kind, num_m, num_n)
         assert sorted(order) == [(m, n) for m in range(num_m) for n in range(num_n)], \
             "every tile must appear exactly once"
         _table_cache[key] = torch.tensor(order, dtype=torch.int32, device=device).contiguous()
