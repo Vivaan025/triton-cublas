@@ -396,3 +396,42 @@ b2b = 10 back-to-back calls per measurement, single = 1 call
   8192   209.2   218.4     104.4  104.3  104.4        103.3  103.2       575     575    77  0.0e+00  BM=128 BN=128 BK=32 warps=4 stages=3 grouped:32
  16384   212.6   219.9     103.4  103.4  103.5        103.4  103.3       575     575    79  0.0e+00  BM=128 BN=128 BK=32 warps=4 stages=3 grouped:16
 ```
+
+## Independent check with Nsight Systems (`trace_run.py` under `nsys`)
+
+Nsight Systems 2025.3.2. cuBLAS and the tuned Kernel 5 run in turns in one
+process, 3 warm-up calls and 30 timed calls each, with a synchronize after
+every call. Times are GPU kernel durations recorded by the driver, in
+nanoseconds. The third row in each table is the random-number kernel that
+fills the inputs.
+
+`nsys` printed two warnings (CPU sampling and CPU context-switch tracing not
+supported); they concern CPU profiling, which this check does not use.
+
+```
+N=2048
+ Time (%)  Total Time (ns)  Instances  Avg (ns)  Med (ns)  Min (ns)  Max (ns)  StdDev (ns)  Name
+     52.2        3,219,142         33  97,549.8  97,504.0    96,768    99,968        508.5  void cutlass::Kernel2<cutlass_80_tensorop_f16_s16816gemm_relu_f16_128x128_32x4_nn_align8>(T1::Param…
+     47.5        2,928,936         33  88,755.6  88,512.0    87,840    91,712        774.6  matmul_kernel5
+      0.3           15,424          2   7,712.0   7,712.0     7,680     7,744         45.3  void at::native::<unnamed>::distribution_elementwise_grid_stride_kernel<float, (int)4, void at::nat…
+
+N=4096
+ Time (%)  Total Time (ns)  Instances  Avg (ns)   Med (ns)   Min (ns)  Max (ns)  StdDev (ns)  Name
+     50.3       20,736,685         33  628,384.4  627,938.0   621,729   636,801      2,303.7  void cutlass::Kernel2<cutlass_80_tensorop_f16_s16816gemm_relu_f16_128x64_64x3_nn_align8>(T1::Params)
+     49.6       20,434,732         33  619,234.3  618,753.0   615,553   626,338      1,962.9  matmul_kernel5
+      0.1           44,928          2   22,464.0   22,464.0    22,432    22,496         45.3  void at::native::<unnamed>::distribution_elementwise_grid_stride_kernel<float, (int)4, void at::nat…
+
+N=8192
+ Time (%)  Total Time (ns)  Instances   Avg (ns)     Med (ns)    Min (ns)   Max (ns)   StdDev (ns)  Name
+     50.8      163,475,911         33  4,953,815.5  4,985,163.0  4,794,155  5,073,835    100,383.4  void cutlass::Kernel2<cutlass_80_tensorop_f16_s16816gemm_relu_f16_128x64_64x3_nn_align8>(T1::Params)
+     49.1      158,076,157         33  4,790,186.6  4,811,883.0  4,688,138  4,870,251     64,042.4  matmul_kernel5
+      0.1          167,776          2     83,888.0     83,888.0     82,432     85,344      2,059.1  void at::native::<unnamed>::distribution_elementwise_grid_stride_kernel<float, (int)4, void at::nat…
+```
+
+Median kernel time, cuBLAS divided by ours:
+
+| N | cuBLAS kernel (ns) | ours (ns) | ours as % of cuBLAS speed | our stopwatch in `final.py` (b2b / single) |
+|---|---|---|---|---|
+| 2048 | 97,504 | 88,512 | 110.2% | 107.8% / 104.2% |
+| 4096 | 627,938 | 618,753 | 101.5% | 101.4% / 100.6% |
+| 8192 | 4,985,163 | 4,811,883 | 103.6% | 104.4% / 103.3% |

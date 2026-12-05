@@ -3,6 +3,7 @@
     python trace_run.py both 4096        # cuBLAS and our kernel, taking turns
     python trace_run.py ours 8192 5      # only ours, 5 calls
     python trace_run.py cublas 8192 5    # only cuBLAS, 5 calls
+    python trace_run.py ours 8192 5 grouped:1   # ours, with a chosen tile order
 
 Under `nsys profile --trace=cuda`, the GPU driver records the start and end
 of every kernel, independently of our own Python stopwatch.
@@ -25,7 +26,10 @@ def main():
     if mode in ("cublas", "both"):
         fns["cublas"] = lambda: torch.matmul(a, b)
     if mode in ("ours", "both"):
-        fns["ours"] = make_fn(a, b, CONFIGS[n])   # tuned Kernel 5 for this size
+        cfg = CONFIGS[n]                     # tuned Kernel 5 for this size
+        if len(sys.argv) > 4:                # optional: override the tile order
+            cfg = cfg[:5] + (sys.argv[4],)   # e.g. "grouped:1" or "hilbert"
+        fns["ours"] = make_fn(a, b, cfg)
 
     # Warm-up: compile, set up cuBLAS, let the GPU reach full speed.
     for fn in fns.values():

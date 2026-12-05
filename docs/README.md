@@ -40,6 +40,10 @@ Tuned Triton kernel against cuBLAS on the same RTX 5090, median of 20 paired rou
 - Done: Steps 0 to 9, and the first run of Step 10 (`final.py`).
 - Open:
   - Run `final.py` a second time at a different moment to confirm the results repeat.
-  - Independent check with Nsight (`nsys` for timing, `ncu` for L2 hit rate).
-    Whether the tools are installed on the 5090 (`which nsys ncu`) has not been checked yet.
+  - Independent timing check with Nsight Systems (`nsys`): done on 2026-12-05
+    at N = 2048, 4096, 8192. The driver-recorded kernel times agree with our
+    stopwatch (110.2%, 101.5%, 103.6% of cuBLAS speed). See the last section
+    of [03-results-by-stage.md](03-results-by-stage.md).
+  - Nsight Compute (`ncu`) for the L2 hit rate: not done yet. Both tools are
+    installed at `/usr/local/cuda-13.0/bin/`.
   - Step 11: write the blog in hpc-studio.
