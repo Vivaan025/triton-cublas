@@ -15,7 +15,7 @@ from k3_grouped import matmul3
 BEST = dict(BM=64, BN=128, BK=32, num_warps=4, num_stages=3)
 
 
-def interleaved(fns, n, rounds=10, runs=5):
+def interleaved(fns, n, rounds=20, runs=5):
     """fns: {name: function(a, b) -> c}. The first entry is the 100% baseline."""
     a, b = make_inputs(n)
     c_ref = torch.matmul(a, b)
@@ -24,18 +24,26 @@ def interleaved(fns, n, rounds=10, runs=5):
     # First call of each: triggers compilation and checks the answer.
     errs = {name: check(call(), c_ref) for name, call in calls.items()}
 
-    times = {name: [] for name in calls}
+    # per_round[name] = one median time per round
+    per_round = {name: [] for name in calls}
     for _ in range(rounds):
         for name, call in calls.items():
-            times[name] += time_fn(call, warmup=1, runs=runs)
+            per_round[name].append(
+                statistics.median(time_fn(call, warmup=1, runs=runs)))
 
-    base = statistics.median(next(iter(times.values())))
+    # Compare each kernel with the baseline measured in the SAME round, then
+    # look at how that percentage varies from round to round. If even the
+    # worst round is above 100%, the win is real and not luck.
+    base = next(iter(per_round.values()))
     print(f"\n== N={n}, interleaved ({rounds} rounds x {runs} runs) ==")
-    for name, ts in times.items():
-        med = statistics.median(ts)
+    print(f"{'kernel':<20} {'TFLOPS':>7}  {'% of baseline: median':>22} "
+          f"{'worst':>7} {'best':>7}  err")
+    for name, ts in per_round.items():
+        pct = [100 * b / t for b, t in zip(base, ts)]
         err, ok = errs[name]
-        print(f"{name:<20} {tflops(n, med):6.1f} TFLOPS  "
-              f"{100 * base / med:5.1f}%  err={err:.1e}{'' if ok else '  FAIL'}")
+        print(f"{name:<20} {tflops(n, statistics.median(ts)):7.1f}  "
+              f"{statistics.median(pct):22.1f} {min(pct):7.1f} {max(pct):7.1f}  "
+              f"{err:.1e}{'' if ok else '  FAIL'}")
 
 
 def main():
@@ -45,11 +53,11 @@ def main():
         "cublas": torch.matmul,
         "k2 (2D grid)": lambda a, b: matmul2(a, b, **BEST),
     }
-    for g in [1, 2, 4, 8, 16, 32]:
+    for g in [1, 8, 16, 32, 64, 128]:
         fns[f"k3 GROUP_M={g}"] = lambda a, b, g=g: matmul3(a, b, GROUP_M=g, **BEST)
 
     for n in [4096, 8192]:
-        interleaved(fns, n)
+        interleaved(fns, n, rounds=20)
 
 
 if __name__ == "__main__":
