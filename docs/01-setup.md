@@ -14,6 +14,25 @@ From `nvidia-smi` and the script headers on the GPU box:
 | Triton | 3.6.0 |
 | Python | 3.12 |
 
+From `torch.cuda.get_device_properties(0)` on the GPU box:
+
+| Field | Value |
+|---|---|
+| major, minor | 12, 0 |
+| multi_processor_count | 170 |
+| total_memory | 33661911040 (32102 MB) |
+| L2_cache_size | 100663296 (96 MB) |
+| warp_size | 32 |
+| max_threads_per_block | 1024 |
+| max_threads_per_multi_processor | 1536 |
+| regs_per_multiprocessor | 65536 |
+| shared_memory_per_block | 49152 |
+| shared_memory_per_block_optin | 101376 |
+| shared_memory_per_multiprocessor | 102400 |
+| memory_bus_width | 512 |
+| clock_rate | 2422000 |
+| memory_clock_rate | 14001000 |
+
 The GPU also drives a desktop (Xorg, gnome-shell and VS Code were listed as
 GPU processes, about 662 MiB in use when idle).
 

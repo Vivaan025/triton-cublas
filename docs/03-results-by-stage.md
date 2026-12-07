@@ -435,3 +435,32 @@ Median kernel time, cuBLAS divided by ours:
 | 2048 | 97,504 | 88,512 | 110.2% | 107.8% / 104.2% |
 | 4096 | 627,938 | 618,753 | 101.5% | 101.4% / 100.6% |
 | 8192 | 4,985,163 | 4,811,883 | 103.6% | 104.4% / 103.3% |
+
+## Fixed configuration at every size (`general.py`)
+
+One set of settings for all sizes, no per-size tuning. "one kernel" is
+`k6_general.py` (N passed at run time, compiled once). "one config" is
+`k5_order.py` with the same settings (N known at compile time).
+
+```
+torch 2.11.0+cu130 | triton 3.6.0 | NVIDIA GeForce RTX 5090
+fixed settings: {'BM': 64, 'BN': 128, 'BK': 32, 'order': 'hilbert', 'num_warps': 4, 'num_stages': 3}
+
+== 10 call(s) per measurement, 20 paired rounds ==
+     N  cublas | one kernel   med%  worst | one config   med%  worst | err
+   512    48.1 |       27.7   57.6   54.1 |       28.1   58.5   57.4 | 0.0e+00
+  1024   145.9 |      132.2   90.6   90.1 |      130.9   89.7   89.4 | 0.0e+00
+  2048   173.4 |      169.5   97.8   97.1 |      171.8   99.2   98.3 | 0.0e+00
+  4096   209.4 |      208.3   99.5   99.0 |      211.9  101.2  100.1 | 0.0e+00
+  8192   213.5 |      214.6  100.5  100.3 |      218.5  102.4  102.1 | 0.0e+00
+ 16384   214.1 |      210.8   98.5   98.3 |      215.0  100.4  100.2 | 0.0e+00
+
+== 1 call(s) per measurement, 20 paired rounds ==
+     N  cublas | one kernel   med%  worst | one config   med%  worst | err
+   512    20.7 |       13.0   62.7   60.7 |       13.6   65.9   62.9 | 0.0e+00
+  1024    95.6 |       76.1   79.7   77.7 |       76.3   80.1   77.5 | 0.0e+00
+  2048   159.4 |      150.6   94.4   93.5 |      152.7   95.8   95.0 | 0.0e+00
+  4096   204.7 |      202.4   98.8   98.3 |      205.8  100.5   99.9 | 0.0e+00
+  8192   208.7 |      209.8  100.5  100.3 |      213.4  102.3  102.0 | 0.0e+00
+ 16384   212.7 |      209.7   98.6   98.4 |      213.9  100.6  100.4 | 0.0e+00
+```
